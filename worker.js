@@ -331,19 +331,6 @@ function detectType(url) {
   return "unknown";
 }
 
-function stripToVideoUrl(url) {
-  try {
-    const u = new URL(url);
-    const v = u.searchParams.get("v");
-    if (v) return `https://www.youtube.com/watch?v=${v}`;
-    if (url.includes("youtu.be/")) {
-      const id = url.split("youtu.be/")[1]?.split(/[?#]/)[0];
-      if (id) return `https://www.youtube.com/watch?v=${id}`;
-    }
-  } catch { /* keep original */ }
-  return url;
-}
-
 // ─── PW AUTH & ATTACHMENTS ────────────────────────────────────────────────────
 
 async function getPwToken(forceRefresh = false) {
@@ -2519,6 +2506,98 @@ export default {
         return jsonResponse({ error: `No YouTube playlist found for "${q}"` }, 404);
       } catch (err) {
         return jsonResponse({ error: err.message || "Playlist search failed" }, 500);
+      }
+    }
+
+    // 8.6 YouTube Video Chapters / Timestamps Extractor
+    if (pathname === "/api/yt-chapters") {
+      const rawId = (url.searchParams.get("videoId") || url.searchParams.get("url") || "").trim();
+      if (!rawId) return jsonResponse({ error: "Missing 'videoId' parameter" }, 400);
+      const idMatch = rawId.match(/(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([a-zA-Z0-9_-]{11})/) || rawId.match(/^([a-zA-Z0-9_-]{11})$/);
+      const videoId = idMatch ? idMatch[1] : "";
+      if (!videoId) return jsonResponse({ error: "Invalid YouTube videoId" }, 400);
+      try {
+        const fmtSec = (sec) => {
+          const s = Math.max(0, Math.floor(sec));
+          const h = Math.floor(s / 3600);
+          const m = Math.floor((s % 3600) / 60);
+          const rem = s % 60;
+          if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+          return `${m}:${String(rem).padStart(2, "0")}`;
+        };
+        const decodeStr = (s) => {
+          try { return JSON.parse(`"${s}"`); } catch {
+            return s.replace(/\\u0026/g, "&").replace(/\\u003c/g, "<").replace(/\\u003e/g, ">").replace(/\\"/g, '"').replace(/\\\\/g, "\\");
+          }
+        };
+        const extractFromText = (sourceText) => {
+          const map = new Map();
+          const chRegex = /"(?:chapterRenderer|macroMarkersListItemRenderer)":\{"title":\{"(?:simpleText":"((?:\\.|[^"\\])+)"\}|runs":\[\{"text":"((?:\\.|[^"\\])+)"\}\]\})[\s\S]{0,450}?"timeRangeStartMillis":(\d+)/g;
+          let m;
+          while ((m = chRegex.exec(sourceText)) !== null) {
+            const title = decodeStr(m[1] || m[2] || "").trim();
+            const timeSec = Math.floor(Number(m[3]) / 1000);
+            if (title && !map.has(timeSec)) {
+              map.set(timeSec, { title, timeSec, timeLabel: fmtSec(timeSec) });
+            }
+          }
+          if (map.size < 2) {
+            const descMatch =
+              sourceText.match(/"attributedDescription":\{"content":"((?:\\.|[^"\\])*)"/) ||
+              sourceText.match(/"shortDescription":"((?:\\.|[^"\\])*)"/) ||
+              sourceText.match(/"description":\{"simpleText":"((?:\\.|[^"\\])*)"/);
+            if (descMatch) {
+              const desc = decodeStr(descMatch[1]);
+              for (const rawLine of desc.split(/\r?\n/)) {
+                const line = rawLine.replace(/[\u200B-\u200D\uFEFF]/g, "").replace(/\u00A0/g, " ").trim();
+                if (!line || /https?:\/\//i.test(line)) continue;
+                const fwd = line.match(/^(?:[^\w\d\r\n]*|\d+[.)]\s*)?[\[(]?((?:\d{1,2}:)?\d{1,2}:\d{2})[\])]?(?:[\s\-–—:|]+)(.+)$/);
+                const rev = !fwd ? line.match(/^(.+?)[\s\-–—:|]+[\[(]?((?:\d{1,2}:)?\d{1,2}:\d{2})[\])]?$/) : null;
+                const tsStr = fwd ? fwd[1] : rev ? rev[2] : "";
+                const rawTitle = (fwd ? fwd[2] : rev ? rev[1] : "").replace(/^[\s\-–—:|]+|[\s\-–—:|]+$/g, "").trim();
+                if (!tsStr || !rawTitle || rawTitle.length < 2 || rawTitle.length > 160) continue;
+                const parts = tsStr.split(":").map(Number);
+                if (parts.some(isNaN)) continue;
+                const timeSec = parts.length === 3 ? parts[0] * 3600 + parts[1] * 60 + parts[2] : parts[0] * 60 + parts[1];
+                if (!map.has(timeSec)) {
+                  map.set(timeSec, { title: rawTitle, timeSec, timeLabel: fmtSec(timeSec) });
+                }
+              }
+            }
+          }
+          return Array.from(map.values()).sort((a, b) => a.timeSec - b.timeSec);
+        };
+
+        const html = await fetch(`https://www.youtube.com/watch?v=${videoId}&hl=en`, {
+          headers: {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+            "Accept-Language": "en-US,en;q=0.9",
+            "Cookie": "CONSENT=YES+cb.20210328-17-p0.en+FX+634",
+          },
+          signal: AbortSignal.timeout(8000),
+        }).then((r) => r.text());
+
+        let chapters = extractFromText(html);
+        if (chapters.length === 0) {
+          try {
+            const nextJson = await fetch("https://www.youtube.com/youtubei/v1/next?prettyPrint=false", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+              },
+              body: JSON.stringify({
+                context: { client: { clientName: "WEB", clientVersion: "2.20240901.00.00", hl: "en", gl: "US" } },
+                videoId,
+              }),
+              signal: AbortSignal.timeout(6000),
+            }).then((r) => r.text());
+            chapters = extractFromText(nextJson);
+          } catch {}
+        }
+        return jsonResponse({ ok: true, videoId, chapters }, 200, { "Cache-Control": "public, max-age=1800" });
+      } catch (err) {
+        return jsonResponse({ error: err.message || "Failed to extract chapters" }, 500);
       }
     }
 

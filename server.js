@@ -279,13 +279,6 @@ async function searchYt(query) {
   return results[0].url;
 }
 
-function extToMime(ext) {
-  if (ext === "m4a" || ext === "mp4") return "audio/mp4";
-  if (ext === "mp3") return "audio/mpeg";
-  if (ext === "ogg" || ext === "opus") return "audio/ogg";
-  return "audio/webm";
-}
-
 // ─── AUDIO CACHE (keyed by validated 11-char video ID, byte-capped) ─────────
 const audioCache = new Map();
 const MAX_AUDIO_CACHE_ITEMS = 3;
@@ -620,7 +613,6 @@ const POPULAR_PW_BATCHES = [
 const FALLBACK_PW_COOKIES = "access_token=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpYXQiOjE3ODg2NjYyODMsImV4cCI6MTc4OTI3MTA4My4wMjUsImRhdGEiOnsiX2lkIjoiNjhkZGZiZjAwNTkwMWE2ZDlhMTI5ZGI1IiwidXNlcm5hbWUiOiI3OTA2NTIxODQxIn19.f2XuaPhdG1vbiI6yjFawQioI1IZWiZtOTN1ZTk1ZmFinZQ2OGE3OWQxODk1LCJ3ZWJzaXRlIjoiaG95c21jc3dhbGxhc5Jb201LCJvYWI1IjoiUGh5c2ljc3dhbGxhc39LCJyb2xlcyI6WyI1YjI3YmQ5NjU4NDJmOTUwYTc3OGM2ZWYiXSwiY291bnRyeUdyb3VwIjoiSU4iLCJvbmVsb2xlcyI6W10sInR5cGUiOiJVU0VSIn0sImp0aSI6Ijd6dG5rbE0zUmQyMmE2e1Q2cUZNT1FfNjhkZGZiZjAwNTkwMWE3ZDlhMTI5ZGI1In0.OEVxivd2_L6zfrZLLTOFYPoiQsmb1t_7m889gyX5oeE; PHPSESSID=14dvi03b58pug1144tioqed92b; stark_cid=f96ea578454552575ec787e1e7c9eec200ea202aae6ae1daaadbd245d3d307b79; stark_jwt=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJrzkiOiI1OUQtQkEyLTgyRS0zRDItQTk2Iiwiy2xpZW50X2lkIjoiZ2kzZWE1Nzg0NTQ1NTI1NzVlYzc4N2UxZTdjOWVlYzIwMGVhMjAyYWF1NmF1MWRhYWFkYmQyNDVkM2QzMDdiNzlSISImlhdCI6MTc5MDMxNjUzNSIwZXhwIjoxNzkxNDAYOTM1fQ.gieu1Snd5WgiM8VByojkwmuq0rcNfON52CkuEyzFofs";
 
 const FALLBACK_PW_TOKEN = "Qd2wfhzRoi5eQdoITwpbNKPMdMTNSs37YUjvj0rSb5sNyhMiNwdYRCmgiTbUdxAiJGjAdCsLMX3wPWKTXvhUOmQcYNZDDANMgczJ3wQd9pY0MtErd12G6Hoqy/AZoK5bkLI0BZN3FHMmCfZnTCt/252zE+8Bt11csL0zGXUHW0w1esIRNg3yLPFYw/hvyCHZa6/+v5LGtbJknjCnSd+7TH+u60WrNy/YuDUlqJRTHqLfp/gmqRR/s08M/yGuwgZsI5P1/Ke0FmGsDLWLkCIobeEThEcoTvRKEdb6QnjKgvced9WYh1E76brvzehVhW4D3Wer7JGB1QIkQlmplb4GyOwkqkr+58qtismp6kNsqPGpup/ociVu7K0y9OTC3+e34cNC/xqLmYSVkrDB3G/dt1JDaI1HGfLvVSP2oPES9SSHq3csCvRrMC5CTPvOCrpK8ArDoziCsnDjsoG9FycvQ+WWQPVGGEU5dePJvg3zJvIUrQOZuEcDszrC+fwf60Pv5Nx/WVZY+CqfqViELoYQUS628V0wNsgyxe1DtjZsewN0U/Rw73a3iF+KjMfzEXeVCQGxQdBG0uny+mSG0+umYC9miTRTgLiVCVm4lfmeyeQ/MK4gy/RZFRY0hV/npDkh0vWnY0YD+EY4gJBuXWlmy/961I4LjUex+cEFWCKK4HzVGMncUrONU5QhfgBJV2cgmNIUHWzAWMqQWPszvplhevyI/NO3xmllBCoeOJdwnO7RyfWXq64/PpQlg813zrgwH8Sn+4/auyyyMtM18d9EAAtHPPsctzUK2v6SmJMYi3g=";
-const BACKUP_PW_TOKEN = "Qd2wfhzRoi5eQdoITwpbNKPMdMTNSs37YUjvj0rSb5sNyhMiNwdYRCmgiTbUdxAiJGjAdCsLMX3wPWKTXvhUOmQcYNZDDANMgczJ3wQd9pY0MtErd12G6Hoqy/AZoK5bkLI0BZN3FHMmCfZnTCt/252zE+8Bt11csL0zGXUHW0w1esIRNg3yLPFYw/hvyCHZa6/+v5LGtbJknjCnSd+7TH+u60WrNy/YuDUlqJRTHqLfp/gmqRR/s08M/yGuwgZsI5P1/Ke0FmGsDLWLkCIobeEThEcoTvRKEdb6QnjKgvced9WYh1E76brvzehVhW4D3Wer7JGB1QIkQlmplb4GyOwkqkr+58qtismp6kNsqPGpup/ociVu7K0y9OTC3+e34cNC/xqLmYSVkrDB3G/dt1JDaI1HGfLvVSP2oPES9SSHq3csCvRrMC5CTPvOCrpK8ArDoziCsnDjsoG9FycvQ+WWQPVGGEU5dePJvg3zJvIUrQOZuEcDszrC+fwf60Pv5Nx/WVZY+CqfqViELoYQUS628V0wNsgyxe1DtjZsewN0U/Rw73a3iF+KjMfzEXeVCQGxQdBG0uny+mSG0+umYC9miTRTgLiVCVm4lfmeyeQ/MK4gy/RZFRY0hV/npDkh0vWnY0YD+EY4gJBuXWlmy/961I4LjUex+cEFWCKK4HzVGMncUrONU5QhfgBJV2cgmNIUHWzAWMqQWPszvplhevyI/NO3xmllBCoeOJdwnO7RyfWXq64/PpQlg813zrgwH8Sn+4/auyyyMtM18d9EAAtHPPsctzUK2v6SmJMYi3g=";
 
 const PW_HEADERS = {
   "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
@@ -3222,6 +3214,101 @@ app.get("/api/yt-playlist-search", async (req, res) => {
   } catch (err) {
     console.error("[YT Playlist Search Error]:", err);
     return res.status(500).json({ error: err.message || "Playlist search failed" });
+  }
+});
+
+// 3.6 YouTube Video Chapters / Timestamps Extractor
+app.get("/api/yt-chapters", async (req, res) => {
+  try {
+    const rawId = String(req.query.videoId || req.query.url || "").trim();
+    if (!rawId) return res.status(400).json({ error: "Missing 'videoId' parameter" });
+    const idMatch = rawId.match(/(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([a-zA-Z0-9_-]{11})/) || rawId.match(/^([a-zA-Z0-9_-]{11})$/);
+    const videoId = idMatch ? idMatch[1] : "";
+    if (!videoId) return res.status(400).json({ error: "Invalid YouTube videoId" });
+
+    const fmtSec = (sec) => {
+      const s = Math.max(0, Math.floor(sec));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const rem = s % 60;
+      if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+      return `${m}:${String(rem).padStart(2, "0")}`;
+    };
+    const decodeStr = (s) => {
+      try { return JSON.parse(`"${s}"`); } catch {
+        return s.replace(/\\u0026/g, "&").replace(/\\u003c/g, "<").replace(/\\u003e/g, ">").replace(/\\"/g, '"').replace(/\\\\/g, "\\");
+      }
+    };
+    const extractFromText = (sourceText) => {
+      const map = new Map();
+      const chRegex = /"(?:chapterRenderer|macroMarkersListItemRenderer)":\{"title":\{"(?:simpleText":"((?:\\.|[^"\\])+)"\}|runs":\[\{"text":"((?:\\.|[^"\\])+)"\}\]\})[\s\S]{0,450}?"timeRangeStartMillis":(\d+)/g;
+      let m;
+      while ((m = chRegex.exec(sourceText)) !== null) {
+        const title = decodeStr(m[1] || m[2] || "").trim();
+        const timeSec = Math.floor(Number(m[3]) / 1000);
+        if (title && !map.has(timeSec)) {
+          map.set(timeSec, { title, timeSec, timeLabel: fmtSec(timeSec) });
+        }
+      }
+      if (map.size < 2) {
+        const descMatch =
+          sourceText.match(/"attributedDescription":\{"content":"((?:\\.|[^"\\])*)"/) ||
+          sourceText.match(/"shortDescription":"((?:\\.|[^"\\])*)"/) ||
+          sourceText.match(/"description":\{"simpleText":"((?:\\.|[^"\\])*)"/);
+        if (descMatch) {
+          const desc = decodeStr(descMatch[1]);
+          for (const rawLine of desc.split(/\r?\n/)) {
+            const line = rawLine.replace(/[\u200B-\u200D\uFEFF]/g, "").replace(/\u00A0/g, " ").trim();
+            if (!line || /https?:\/\//i.test(line)) continue;
+            const fwd = line.match(/^(?:[^\w\d\r\n]*|\d+[.)]\s*)?[\[(]?((?:\d{1,2}:)?\d{1,2}:\d{2})[\])]?(?:[\s\-–—:|]+)(.+)$/);
+            const rev = !fwd ? line.match(/^(.+?)[\s\-–—:|]+[\[(]?((?:\d{1,2}:)?\d{1,2}:\d{2})[\])]?$/) : null;
+            const tsStr = fwd ? fwd[1] : rev ? rev[2] : "";
+            const rawTitle = (fwd ? fwd[2] : rev ? rev[1] : "").replace(/^[\s\-–—:|]+|[\s\-–—:|]+$/g, "").trim();
+            if (!tsStr || !rawTitle || rawTitle.length < 2 || rawTitle.length > 160) continue;
+            const parts = tsStr.split(":").map(Number);
+            if (parts.some(isNaN)) continue;
+            const timeSec = parts.length === 3 ? parts[0] * 3600 + parts[1] * 60 + parts[2] : parts[0] * 60 + parts[1];
+            if (!map.has(timeSec)) {
+              map.set(timeSec, { title: rawTitle, timeSec, timeLabel: fmtSec(timeSec) });
+            }
+          }
+        }
+      }
+      return Array.from(map.values()).sort((a, b) => a.timeSec - b.timeSec);
+    };
+
+    const html = await fetch(`https://www.youtube.com/watch?v=${videoId}&hl=en`, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        "Accept-Language": "en-US,en;q=0.9",
+        "Cookie": "CONSENT=YES+cb.20210328-17-p0.en+FX+634",
+      },
+      signal: AbortSignal.timeout(8000),
+    }).then((r) => r.text());
+
+    let chapters = extractFromText(html);
+    if (chapters.length === 0) {
+      try {
+        const nextJson = await fetch("https://www.youtube.com/youtubei/v1/next?prettyPrint=false", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+          },
+          body: JSON.stringify({
+            context: { client: { clientName: "WEB", clientVersion: "2.20240901.00.00", hl: "en", gl: "US" } },
+            videoId,
+          }),
+          signal: AbortSignal.timeout(6000),
+        }).then((r) => r.text());
+        chapters = extractFromText(nextJson);
+      } catch {}
+    }
+
+    return res.json({ ok: true, videoId, chapters });
+  } catch (err) {
+    console.error("[YT Chapters Error]:", err);
+    return res.status(500).json({ error: err.message || "Failed to extract chapters" });
   }
 });
 
